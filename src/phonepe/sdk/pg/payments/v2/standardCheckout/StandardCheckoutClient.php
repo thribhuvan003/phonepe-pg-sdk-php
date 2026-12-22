@@ -181,9 +181,11 @@ class StandardCheckoutClient
 	 */
 	public function verifyCallbackResponse($headers, $body, $username, $password) {
 		try{
-			$authorization = $headers['authorization'];
+			// Header names are case-insensitive, e.g. PHP-FPM's getallheaders() returns "Authorization"
+			$headers = array_change_key_case((array) $headers, CASE_LOWER);
+			$authorization = (string) ($headers['authorization'] ?? '');
 			$string_to_be_hashed = $username . ":" . $password;
-			if($authorization !== hash('sha256', $string_to_be_hashed))
+			if(!hash_equals(hash('sha256', $string_to_be_hashed), $authorization))
 				throw new PhonePeException("Invalid callback");
 			$callbackResponse = CallbackResponse::getInstance($body);
 			return $callbackResponse;

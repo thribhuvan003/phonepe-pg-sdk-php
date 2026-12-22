@@ -20,6 +20,7 @@ namespace Tests\Unit\payments\v2\standardCheckout;
 
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PhonePe\common\exceptions\PhonePeException;
 use PhonePe\common\tokenHandler\TokenService;
@@ -369,6 +370,46 @@ class StandardCheckoutClientTest extends BaseTestCase
             json_encode($callbackData['body']), // Convert array to JSON string
             'wrong_username',
             'wrong_password'
+        );
+    }
+
+    public static function authorizationHeaderNameProvider(): array
+    {
+        return [
+            'lowercase' => ['authorization'],
+            'title case (PHP-FPM getallheaders)' => ['Authorization'],
+            'uppercase' => ['AUTHORIZATION'],
+        ];
+    }
+
+    #[DataProvider('authorizationHeaderNameProvider')]
+    public function testVerifyCallbackResponseAcceptsAnyHeaderNameCase(string $headerName): void
+    {
+        $callbackData = TestDataProvider::getCallbackData();
+        $headers = [$headerName => $callbackData['headers']['authorization']];
+
+        $response = $this->client->verifyCallbackResponse(
+            $headers,
+            json_encode($callbackData['body']),
+            $callbackData['credentials']['username'],
+            $callbackData['credentials']['password']
+        );
+
+        $this->assertInstanceOf(CallbackResponse::class, $response);
+    }
+
+    public function testVerifyCallbackResponseMissingAuthorizationHeader(): void
+    {
+        $this->expectException(PhonePeException::class);
+        $this->expectExceptionMessage('Invalid callback');
+
+        $callbackData = TestDataProvider::getCallbackData();
+
+        $this->client->verifyCallbackResponse(
+            [],
+            json_encode($callbackData['body']),
+            $callbackData['credentials']['username'],
+            $callbackData['credentials']['password']
         );
     }
 
